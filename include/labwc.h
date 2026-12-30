@@ -203,6 +203,13 @@ struct server {
 		} on;
 	} toplevel_capture;
 
+	struct {
+		struct wlr_ext_output_image_capture_source_manager_v1 *manager;
+		struct {
+			struct wl_listener new_request;
+		} on;
+	} output_capture;
+
 	/* front to back order */
 	struct wl_list views;
 	uint64_t next_view_creation_id;

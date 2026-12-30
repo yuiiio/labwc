@@ -443,6 +443,17 @@ handle_renderer_lost(struct wl_listener *listener, void *data)
 }
 
 static void
+handle_output_capture_request(struct wl_listener *listener, void *data)
+{
+	struct wlr_ext_output_image_capture_source_manager_v1_request_event *request = data;
+	struct wlr_ext_image_capture_source_v1 *source =
+		wlr_ext_image_capture_source_v1_create_with_raw_output(request->output);
+	if (source) {
+		wlr_ext_output_image_capture_source_manager_v1_request_accept(request, source);
+	}
+}
+
+static void
 handle_toplevel_capture_source_destroy(struct wl_listener *listener, void *data)
 {
 	struct view *view = wl_container_of(listener, view, capture.on_capture_source_destroy);
@@ -751,7 +762,15 @@ server_init(void)
 	wlr_export_dmabuf_manager_v1_create(server.wl_display);
 	wlr_screencopy_manager_v1_create(server.wl_display);
 	wlr_ext_image_copy_capture_manager_v1_create(server.wl_display, 1);
-	wlr_ext_output_image_capture_source_manager_v1_create(server.wl_display, 1);
+	server.output_capture.manager =
+		wlr_ext_output_image_capture_source_manager_v1_create(server.wl_display, 1);
+	if (server.output_capture.manager) {
+		server.output_capture.on.new_request.notify = handle_output_capture_request;
+		wl_signal_add(&server.output_capture.manager->events.capture_request,
+			&server.output_capture.on.new_request);
+	} else {
+		wl_list_init(&server.output_capture.on.new_request.link);
+	}
 
 	server.toplevel_capture.manager =
 		wlr_ext_foreign_toplevel_image_capture_source_manager_v1_create(
@@ -912,6 +931,7 @@ server_finish(void)
 	}
 
 	wl_list_remove(&server.toplevel_capture.on.new_request.link);
+	wl_list_remove(&server.output_capture.on.new_request.link);
 
 	wlr_backend_destroy(server.backend);
 	wlr_allocator_destroy(server.allocator);
